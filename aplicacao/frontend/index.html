@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BiblioFIP — APS IFPR Paranavaí</title>
+  <link rel="stylesheet" href="shared/style.css">
+  <style>
+    .login-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .login-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 36px 32px;
+      width: 100%;
+      max-width: 380px;
+      box-shadow: var(--shadow-md);
+    }
+    .login-logo {
+      text-align: center;
+      margin-bottom: 24px;
+    }
+    .login-logo .school { font-size: .78rem; color: var(--text-muted); margin-top: 4px; }
+    .login-logo h2 { font-size: 1.3rem; color: var(--primary); }
+    .login-logo p  { font-size: .82rem; color: var(--text-muted); }
+    .act-section-title {
+      font-size: .8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--text-muted);
+      margin: 28px 0 12px;
+    }
+    #dashboard { display: none; }
+    .welcome-bar {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      font-size: .85rem;
+      color: #166534;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── Tela de login ─────────────────────────────────────────────────────── -->
+<div class="login-wrap" id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <h2>BiblioFIP</h2>
+      <p>Simulação de Levantamento de Requisitos</p>
+      <div class="school">APS · Engenharia de Software · IFPR Paranavaí</div>
+    </div>
+
+    <div id="login-error" class="alert alert-error hidden"></div>
+
+    <div class="form-group">
+      <label for="role-select">Acesso como</label>
+      <select id="role-select">
+        <option value="aluno">Equipe de alunos</option>
+        <option value="prof">Professor</option>
+      </select>
+    </div>
+
+    <div class="form-group" id="team-group">
+      <label for="team-select">Equipe</label>
+      <select id="team-select">
+        <option value="">— Selecione —</option>
+        <!-- Preenchido via JS a partir das equipes retornadas pelo backend -->
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="pwd-input">Senha</label>
+      <input type="password" id="pwd-input" placeholder="Senha da equipe ou professor" autocomplete="current-password">
+    </div>
+
+    <div class="mt-4">
+      <button class="btn btn-primary btn-full btn-lg" id="btn-login" onclick="doLogin()">
+        Entrar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── Dashboard ─────────────────────────────────────────────────────────── -->
+<div id="dashboard">
+  <header class="app-header">
+    <div>
+      <h1>BiblioFIP — Simulação de Requisitos</h1>
+      <div class="subtitle">APS · Engenharia de Software · IFPR Paranavaí</div>
+    </div>
+    <div class="header-right">
+      <span id="header-team"></span>
+      <button class="btn btn-secondary btn-sm" onclick="doLogout()">Sair</button>
+    </div>
+  </header>
+
+  <div class="app-main">
+    <div class="welcome-bar">
+      <span>Bem-vindo(a), <strong id="welcome-name"></strong>. Escolha uma atividade abaixo.</span>
+    </div>
+
+    <div class="act-section-title">Levantamento de Requisitos</div>
+    <div class="activity-grid" id="grid-levantamento"></div>
+
+    <div class="act-section-title">Histórias de Usuário</div>
+    <div class="activity-grid" id="grid-hu"></div>
+  </div>
+</div>
+
+<script>
+// ─── Configuração ──────────────────────────────────────────────────────────
+// Altere para a URL do seu Cloudflare Worker após o deploy.
+const API_BASE = 'https://seu-worker.workers.dev';
+
+// Lista de equipes disponíveis para login.
+// Normalmente a página recebe isso do backend, mas como é estático,
+// o professor preenche aqui os nomes das equipes (sem senhas).
+const TEAM_NAMES = [
+  // Adicione os nomes exatos das equipes:
+  // 'Equipe Alpha', 'Equipe Beta', ...
+];
+
+const ACTIVITIES = [
+  { id: 'atividade01', label: 'Atividade 01', title: 'Questionário Assíncrono', type: 'async', desc: 'Perguntas iniciais às personas. Sem limite de tempo.', group: 'levantamento', enabled: true },
+  { id: 'atividade02', label: 'Atividade 02', title: 'Entrevista Assíncrona',   type: 'async', desc: 'Segunda rodada de perguntas. Aprofundamento.', group: 'levantamento', enabled: true },
+  { id: 'atividade03', label: 'Atividade 03', title: 'Entrevista Síncrona',     type: 'sync',  desc: 'Chat 70 min — uma persona por vez, com bloqueio de turno.', group: 'levantamento', enabled: true },
+  { id: 'atividade04', label: 'Atividade 04', title: 'JAD — Consolidação',      type: 'sync',  desc: 'Sessão JAD 10 min — todas as personas simultaneamente.', group: 'levantamento', enabled: true },
+  { id: 'atividade05', label: 'Atividade 05', title: 'Histórias de Usuário — Parcial', type: 'async', desc: 'Envio de HUs com cenários Dado/Quando/Então.', group: 'hu', enabled: true },
+  { id: 'atividade06', label: 'Atividade 06', title: 'Validação Cruzada',       type: 'async', desc: 'Prototipação e validação entre colegas.', group: 'hu', enabled: true },
+  { id: 'atividade07', label: 'Atividade 07', title: 'Refinamento Final',       type: 'async', desc: 'Entrega final consolidada.', group: 'hu', enabled: true },
+];
+
+// ─── Login ─────────────────────────────────────────────────────────────────
+
+function fillTeamSelect() {
+  const sel = document.getElementById('team-select');
+  TEAM_NAMES.forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    sel.appendChild(opt);
+  });
+}
+
+document.getElementById('role-select').addEventListener('change', function() {
+  document.getElementById('team-group').classList.toggle('hidden', this.value === 'prof');
+});
+
+async function doLogin() {
+  const btn = document.getElementById('btn-login');
+  const errEl = document.getElementById('login-error');
+  const role = document.getElementById('role-select').value;
+  const team = document.getElementById('team-select').value;
+  const pwd  = document.getElementById('pwd-input').value.trim();
+
+  errEl.classList.add('hidden');
+  if (!pwd) { showErr('Informe a senha.'); return; }
+  if (role === 'aluno' && !team) { showErr('Selecione sua equipe.'); return; }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Entrando...';
+
+  try {
+    // Valida credenciais com qualquer atividade (usamos ativ01 como ponto de verificação)
+    const res = await fetch(`${API_BASE}/api/ativ01/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: role === 'prof' ? null : team, pwd, role }),
+    });
+    const data = await res.json();
+
+    if (!data.ok) { showErr(data.error || 'Credenciais inválidas.'); return; }
+
+    // Armazena sessão no navegador
+    sessionStorage.setItem('team', role === 'prof' ? '__professor__' : team);
+    sessionStorage.setItem('pwd', pwd);
+    sessionStorage.setItem('role', role);
+
+    showDashboard(role === 'prof' ? 'Professor' : team);
+  } catch (e) {
+    showErr('Falha ao conectar. Verifique se o Worker está no ar.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Entrar';
+  }
+}
+
+function showErr(msg) {
+  const el = document.getElementById('login-error');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+// ─── Dashboard ─────────────────────────────────────────────────────────────
+
+function showDashboard(name) {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('dashboard').style.display = 'block';
+  document.getElementById('header-team').textContent = name;
+  document.getElementById('welcome-name').textContent = name;
+  renderGrid();
+}
+
+function renderGrid() {
+  const levantamento = document.getElementById('grid-levantamento');
+  const hu = document.getElementById('grid-hu');
+
+  ACTIVITIES.forEach(act => {
+    const card = document.createElement('div');
+    card.className = `activity-card${act.enabled ? '' : ' disabled'}`;
+    card.innerHTML = `
+      <div class="act-label">${act.label}</div>
+      <div class="act-title">${act.title}</div>
+      <div class="act-desc">${act.desc}</div>
+      <div class="act-footer">
+        <span class="badge badge-${act.type}">${act.type === 'sync' ? '⚡ Síncrona' : '📋 Assíncrona'}</span>
+        ${act.enabled
+          ? `<a href="${act.id}/index.html" class="btn btn-primary btn-sm">Acessar</a>`
+          : `<span class="text-muted">Indisponível</span>`}
+      </div>`;
+    (act.group === 'hu' ? hu : levantamento).appendChild(card);
+  });
+}
+
+function doLogout() {
+  sessionStorage.clear();
+  location.reload();
+}
+
+// ─── Init ──────────────────────────────────────────────────────────────────
+
+fillTeamSelect();
+
+// Retomar sessão se já logado
+const savedTeam = sessionStorage.getItem('team');
+const savedRole = sessionStorage.getItem('role');
+if (savedTeam) {
+  showDashboard(savedRole === 'prof' ? 'Professor' : savedTeam);
+}
+
+document.getElementById('pwd-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+</script>
+</body>
+</html>

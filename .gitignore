@@ -1,0 +1,24 @@
+/privado/
+
+# Pastas private/ — dados sensíveis do professor (gabarito, prompts, logs)
+**/private/
+
+# Artigo e dados locais do professor (não entram no repositório pedagógico)
+/artigo/
+/artigo.tex
+/gastos/
+/RESUMOS-SETIF.md
+
+# Cache do Wrangler (Cloudflare)
+**/.wrangler/
+
+# Ambiente e segredos locais
+.env
+.env.*
+
+# Editor e ferramentas locais
+.vscode/
+.claude/
+
+# Workspace local
+*.code-workspace

@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atividade 04 — JAD | BiblioFIP</title>
+  <link rel="stylesheet" href="../shared/style.css">
+  <style>
+    .jad-layout { display: grid; grid-template-columns: 1fr 280px; gap: 16px; margin-top: 16px; }
+    @media (max-width: 800px) { .jad-layout { grid-template-columns: 1fr; } }
+
+    .target-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .target-tab  {
+      padding: 5px 12px; border: 2px solid var(--border); border-radius: 99px;
+      font-size: .75rem; font-weight: 600; cursor: pointer; transition: all .15s;
+      background: var(--surface); color: var(--text-muted);
+    }
+    .target-tab:hover, .target-tab.active { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+
+    .responses-group { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+    .jad-response { background: #f8fafc; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 10px 14px; font-size: .87rem; }
+    .jad-response .resp-speaker { font-size: .68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+
+    .bonus-banner {
+      background: #fef9c3; border: 1px solid #fde68a; border-radius: var(--radius);
+      padding: 12px 16px; font-size: .85rem; color: #78350f; font-weight: 600;
+    }
+    .bonus-timer { font-variant-numeric: tabular-nums; font-size: 1.1em; }
+
+    .lu-info { font-size: .78rem; color: var(--text-muted); font-style: italic; margin-top: 8px; }
+    .report-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; font-size: .82rem; max-height: 400px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <div>
+    <h1>Atividade 04 — JAD de Consolidação</h1>
+    <div class="subtitle">10 minutos · Todas as personas respondem juntas</div>
+  </div>
+  <div class="header-right">
+    <span id="header-team"></span>
+    <span class="timer" id="timer">10:00</span>
+    <a href="../index.html" class="btn btn-secondary btn-sm">← Início</a>
+  </div>
+</header>
+
+<div class="app-main wide">
+  <div id="loading" class="alert alert-info">Conectando ao JAD...</div>
+  <div id="error-box" class="alert alert-error hidden"></div>
+  <div id="bonus-banner" class="bonus-banner hidden">
+    ⏱ Tempo esgotado! A Lu concede uma <strong>pergunta bônus</strong>.
+    Vocês têm <span class="bonus-timer" id="bonus-timer">60</span> segundos para enviar a pergunta mais importante.
+  </div>
+
+  <div id="main-content" style="display:none">
+    <div class="jad-layout">
+      <!-- ── Chat JAD ── -->
+      <div>
+        <div class="card">
+          <div class="card-title">Mesa JAD</div>
+          <div class="chat-area" id="chat-area">
+            <div class="text-muted text-center" style="padding:12px;">O cronômetro inicia na primeira pergunta enviada.</div>
+          </div>
+        </div>
+
+        <!-- ── Input ── -->
+        <div class="card mt-2" id="input-section">
+          <div class="form-group">
+            <label>Direcionar para</label>
+            <div class="target-tabs">
+              <button class="target-tab active" data-target="geral"  onclick="selectTarget('geral', this)">⊙ Mesa toda</button>
+              <button class="target-tab"        data-target="julia"  onclick="selectTarget('julia', this)">Júlia</button>
+              <button class="target-tab"        data-target="rosa"   onclick="selectTarget('rosa',  this)">Rosa</button>
+              <button class="target-tab"        data-target="ana"    onclick="selectTarget('ana',   this)">Ana</button>
+            </div>
+          </div>
+          <div class="flex gap-2" style="align-items: flex-end;">
+            <textarea id="question-input" rows="3" placeholder="Digite sua pergunta... (Ctrl+Enter para enviar)" style="flex:1"></textarea>
+            <button class="btn btn-primary" id="btn-send" onclick="sendJadMessage()">Enviar</button>
+          </div>
+          <div class="text-muted mt-2" id="turn-status">Pronto para enviar.</div>
+        </div>
+
+        <!-- ── Encerramento ── -->
+        <div class="card mt-2" id="end-section">
+          <div class="card-title">Encerrar sessão JAD</div>
+          <p class="text-muted" style="font-size:.83rem; margin-bottom: 12px;">
+            Ao encerrar, a Lu gera o parecer consolidado da sessão JAD.
+            A Lu não dá feedback em tempo real nesta atividade — todo o parecer vem aqui ao final.
+          </p>
+          <button class="btn btn-danger" id="btn-end" onclick="endSession()">Encerrar e gerar parecer</button>
+          <div id="report-area" class="mt-4" style="display:none">
+            <div class="card-title">Parecer da Lu</div>
+            <div class="report-box md" id="report-text"></div>
+            <div class="flex gap-2 mt-2">
+              <button class="btn btn-secondary btn-sm" onclick="copyReport()">Copiar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Painel lateral ── -->
+      <div>
+        <div class="card">
+          <div class="card-title">Sobre o JAD</div>
+          <p style="font-size:.82rem; line-height:1.6; color: var(--text-muted);">
+            Nesta sessão, as três personas estão na mesma "mesa" e respondem juntas.
+            Contradições podem aparecer — cabe à equipe identificá-las e direcionar
+            perguntas específicas para resolver os conflitos.
+          </p>
+          <div class="lu-info mt-2">
+            A Lu acompanha a sessão mas só aparece no parecer final.
+            Não haverá feedback em tempo real.
+          </div>
+        </div>
+
+        <div class="card mt-2">
+          <div class="card-title">Perguntas enviadas</div>
+          <div id="question-counter" class="text-muted" style="font-size:.82rem;">0 perguntas</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = 'https://seu-worker.workers.dev'; // ← altere após o deploy
+
+const DURATION = 10 * 60;
+const BONUS_DURATION = 60;
+
+let selectedTarget = 'geral';
+let turnBlocked = false;
+let sessionEnded = false;
+let timerInterval = null;
+let bonusInterval = null;
+let elapsed = 0;
+let sessionStarted = false;
+let questionCount = 0;
+let bonusUsed = false;
+
+const history = []; // histórico completo { role: 'user'|'persona', speaker?, text }
+
+const personaNames  = { julia: 'Júlia', rosa: 'Rosa', ana: 'Ana', lu: 'Lu' };
+
+// ── Auth ──────────────────────────────────────────────────────────────────
+
+function getAuth() {
+  const team = sessionStorage.getItem('team');
+  const pwd  = sessionStorage.getItem('pwd');
+  if (!team || !pwd) { window.location.href = '../index.html'; return null; }
+  return { team, pwd };
+}
+
+const auth = getAuth();
+if (auth) document.getElementById('header-team').textContent = auth.team;
+
+// ── Timer ─────────────────────────────────────────────────────────────────
+
+function formatTime(s) {
+  return `${Math.floor(s/60).toString().padStart(2,'0')}:${(s%60).toString().padStart(2,'0')}`;
+}
+
+function startMainTimer(startElapsed = 0) {
+  elapsed = startElapsed;
+  sessionStarted = true;
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    elapsed++;
+    updateTimerDisplay();
+    if (elapsed >= DURATION && !bonusUsed) onMainTimeout();
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const remaining = Math.max(0, DURATION - elapsed);
+  const el = document.getElementById('timer');
+  el.textContent = formatTime(remaining);
+  el.className = 'timer' + (remaining < 60 ? ' danger' : remaining < 180 ? ' warning' : '');
+}
+
+function onMainTimeout() {
+  clearInterval(timerInterval);
+  document.getElementById('timer').textContent = '00:00';
+  if (!bonusUsed) showBonusBanner();
+}
+
+function showBonusBanner() {
+  document.getElementById('bonus-banner').classList.remove('hidden');
+  let bonusSecs = BONUS_DURATION;
+  document.getElementById('bonus-timer').textContent = bonusSecs;
+  bonusInterval = setInterval(() => {
+    bonusSecs--;
+    document.getElementById('bonus-timer').textContent = bonusSecs;
+    if (bonusSecs <= 0) {
+      clearInterval(bonusInterval);
+      document.getElementById('bonus-banner').classList.add('hidden');
+      blockInput('Bônus esgotado. Encerre a sessão e gere o parecer.');
+    }
+  }, 1000);
+}
+
+// ── Login + init ──────────────────────────────────────────────────────────
+
+async function init() {
+  if (!auth) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/ativ04/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: auth.team, pwd: auth.pwd }),
+    });
+    const data = await res.json();
+    document.getElementById('loading').style.display = 'none';
+
+    if (!data.ok) {
+      if (data.error === 'sessao_encerrada') {
+        document.getElementById('main-content').style.display = 'block';
+        document.getElementById('input-section').style.display = 'none';
+        document.getElementById('error-box').textContent = 'Sessão encerrada. Você pode gerar o parecer abaixo.';
+        document.getElementById('error-box').classList.remove('hidden');
+        document.getElementById('error-box').className = 'alert alert-warning';
+      } else {
+        showError(data.error || 'Falha no login.');
+      }
+      return;
+    }
+
+    bonusUsed = data.bonusUsed || false;
+    document.getElementById('main-content').style.display = 'block';
+
+    if (data.started && data.elapsed) {
+      startMainTimer(data.elapsed);
+    }
+  } catch (e) {
+    showError('Falha ao conectar. Verifique se o Worker está ativo.');
+  }
+}
+
+// ── Enviar mensagem JAD ───────────────────────────────────────────────────
+
+async function sendJadMessage() {
+  if (!auth || turnBlocked || sessionEnded) return;
+  const question = document.getElementById('question-input').value.trim();
+  if (!question) return;
+
+  blockInput('A mesa está alinhando a resposta...');
+  addChatUserMsg(question);
+  document.getElementById('question-input').value = '';
+  questionCount++;
+  document.getElementById('question-counter').textContent = `${questionCount} pergunta${questionCount !== 1 ? 's' : ''}`;
+
+  // Se ainda não iniciou o timer, inicia agora (primeira pergunta)
+  if (!sessionStarted) startMainTimer(0);
+
+  try {
+    const res = await fetch(`${API_BASE}/api/ativ04/jad`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        team: auth.team,
+        question,
+        target: selectedTarget,
+        history: history.slice(-12),
+      }),
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      if (data.error === 'bonus_esgotado') {
+        blockInput('Pergunta bônus já utilizada. Encerre a sessão.');
+        clearInterval(bonusInterval);
+        document.getElementById('bonus-banner').classList.add('hidden');
+      } else {
+        showError(data.error);
+        unblockInput();
+      }
+      return;
+    }
+
+    bonusUsed = data.bonusUsed || false;
+
+    // Mostra "aguardando" por delaySec
+    const waitId = addWaitMsg(data.waitMsg);
+    setTimeout(() => {
+      removeMsg(waitId);
+      data.responses.forEach(r => addPersonaMsg(r.speaker, r.text));
+      data.responses.forEach(r => {
+        history.push({ role: 'user', text: question });
+        history.push({ speaker: r.speaker, text: r.text });
+      });
+      if (data.overtime && !data.bonusUsed) {
+        showBonusBanner();
+      }
+      unblockInput();
+    }, Math.min(data.delaySec * 1000, 5000)); // cap em 5s; remova o min() em produção
+
+  } catch (e) {
+    showError('Falha ao enviar. Tente novamente.');
+    unblockInput();
+  }
+}
+
+// ── Encerrar sessão ───────────────────────────────────────────────────────
+
+async function endSession() {
+  if (!confirm('Encerrar a sessão JAD e gerar o parecer final da Lu?')) return;
+  const btn = document.getElementById('btn-end');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Gerando parecer...';
+
+  const transcript = history.map(m =>
+    m.role === 'user' ? `[Equipe] ${m.text}` : `[${personaNames[m.speaker] || m.speaker}] ${m.text}`
+  ).join('\n');
+
+  try {
+    await fetch(`${API_BASE}/api/ativ04/end`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: auth.team }),
+    });
+
+    const res = await fetch(`${API_BASE}/api/ativ04/report`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: auth.team, transcript, full: false }),
+    });
+    const data = await res.json();
+
+    document.getElementById('report-area').style.display = 'block';
+    document.getElementById('report-text').innerHTML = markdownToHtml(data.text || 'Erro ao gerar parecer.');
+    sessionEnded = true;
+    clearInterval(timerInterval);
+    clearInterval(bonusInterval);
+    blockInput('Sessão encerrada.');
+  } catch (e) {
+    showError('Erro ao encerrar sessão.');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Encerrar e gerar parecer';
+  }
+}
+
+function copyReport() {
+  navigator.clipboard.writeText(document.getElementById('report-text').innerText)
+    .then(() => alert('Relatório copiado!'));
+}
+
+// ── Chat helpers ──────────────────────────────────────────────────────────
+
+let msgCounter = 0;
+
+function addChatUserMsg(text) {
+  const area = document.getElementById('chat-area');
+  clearPlaceholder(area);
+  const div = document.createElement('div');
+  div.className = 'chat-msg user';
+  div.innerHTML = `<div class="speaker">Equipe</div><div class="bubble">${escHtml(text)}</div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function addPersonaMsg(speaker, text) {
+  const area = document.getElementById('chat-area');
+  const name = personaNames[speaker] || speaker;
+  const div = document.createElement('div');
+  div.className = `chat-msg persona ${speaker}`;
+  div.innerHTML = `<div class="speaker">${name}</div><div class="bubble">${escHtml(text)}</div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+}
+
+function addWaitMsg(text) {
+  const id = 'msg-' + (++msgCounter);
+  const area = document.getElementById('chat-area');
+  const div = document.createElement('div');
+  div.id = id;
+  div.className = 'chat-msg persona';
+  div.innerHTML = `<div class="speaker">Mesa</div><div class="bubble text-muted"><span class="spinner dark" style="width:12px;height:12px;margin-right:6px;"></span>${escHtml(text)}</div>`;
+  area.appendChild(div);
+  area.scrollTop = area.scrollHeight;
+  return id;
+}
+
+function removeMsg(id) { document.getElementById(id)?.remove(); }
+function clearPlaceholder(area) { area.querySelector('.text-muted')?.remove(); }
+
+function selectTarget(target, btn) {
+  selectedTarget = target;
+  document.querySelectorAll('.target-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function blockInput(msg) {
+  turnBlocked = true;
+  document.getElementById('btn-send').disabled = true;
+  document.getElementById('question-input').disabled = true;
+  document.getElementById('turn-status').textContent = msg;
+}
+
+function unblockInput() {
+  turnBlocked = false;
+  document.getElementById('btn-send').disabled = false;
+  document.getElementById('question-input').disabled = false;
+  document.getElementById('turn-status').textContent = 'Pronto para enviar.';
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-box');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+function markdownToHtml(md) {
+  return md
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`)
+    .replace(/\n\n/g,'</p><p>');
+}
+
+function escHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+document.getElementById('question-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.ctrlKey) sendJadMessage();
+});
+
+init();
+</script>
+</body>
+</html>

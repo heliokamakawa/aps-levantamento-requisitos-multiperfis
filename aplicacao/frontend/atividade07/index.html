@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atividade 07 — Refinamento Final | BiblioFIP</title>
+  <link rel="stylesheet" href="../shared/style.css">
+  <style>
+    .layout { display: grid; grid-template-columns: 1fr 340px; gap: 16px; margin-top: 16px; }
+    @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+    .report-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; font-size: .82rem; max-height: 480px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <div>
+    <h1>Atividade 07 — Refinamento Final</h1>
+    <div class="subtitle">Entrega consolidada após validação cruzada · Conceito fechado aqui</div>
+  </div>
+  <div class="header-right">
+    <span id="header-team"></span>
+    <a href="../index.html" class="btn btn-secondary btn-sm">← Início</a>
+  </div>
+</header>
+
+<div class="app-main wide">
+  <div class="alert alert-warning">
+    <strong>Atenção:</strong> Esta é a entrega final. Com ela os conceitos são fechados.
+    Submeta a versão mais completa e refinada das histórias de usuário, já incorporando
+    as correções da validação cruzada.
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="card">
+        <div class="card-title">Entrega final refinada</div>
+
+        <div class="form-group">
+          <label for="content-input">Conteúdo completo (Markdown ou texto)</label>
+          <textarea id="content-input" rows="18"
+            placeholder="## HU 1 — [Título]&#10;Como [perfil], quero [ação] para [objetivo].&#10;&#10;### Cenários&#10;**Cenário 1 — [nome]:**&#10;Dado [contexto inicial]&#10;Quando [ação realizada]&#10;Então [resultado esperado]&#10;&#10;**Cenário 2 — [nome]:**&#10;...&#10;&#10;### Protótipo&#10;[link ou descrição das telas]&#10;&#10;### Registro de refinamento&#10;O que foi corrigido após a validação cruzada: ...&#10;&#10;---&#10;&#10;## HU 2 — [Título]&#10;..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="link-input">Link para protótipos (Figma, Excalidraw, etc.) — opcional</label>
+          <input type="url" id="link-input" placeholder="https://...">
+        </div>
+
+        <div class="mt-4 flex gap-2">
+          <button class="btn btn-primary btn-lg" id="btn-submit" onclick="submitContent()">
+            Enviar entrega final
+          </button>
+          <button class="btn btn-secondary" id="btn-feedback" onclick="requestFeedback()">
+            Análise da Lu
+          </button>
+        </div>
+
+        <div id="submit-msg" class="mt-2 hidden"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" id="lu-card" style="display:none">
+        <div class="card-title">Análise da Lu</div>
+        <div class="report-box md" id="lu-feedback"></div>
+        <button class="btn btn-secondary btn-sm mt-2" onclick="copyFeedback()">Copiar análise</button>
+      </div>
+
+      <div class="card mt-2">
+        <div class="card-title">Checklist de qualidade</div>
+        <ul style="font-size:.82rem; padding-left: 18px; line-height: 2.2;">
+          <li>Formato Como / Quero / Para ✓</li>
+          <li>Cenários Dado / Quando / Então ✓</li>
+          <li>Rastreabilidade para o levantamento ✓</li>
+          <li>Regras sem evidência marcadas como <em>pendente</em> ✓</li>
+          <li>Correções da validação cruzada incorporadas ✓</li>
+          <li>Protótipo referenciado ✓</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = 'https://seu-worker.workers.dev'; // ← altere após o deploy
+const ACTIVITY = 'ativ07';
+
+function getAuth() {
+  const team = sessionStorage.getItem('team');
+  const pwd  = sessionStorage.getItem('pwd');
+  if (!team || !pwd) { window.location.href = '../index.html'; return null; }
+  return { team, pwd };
+}
+
+const auth = getAuth();
+if (auth) document.getElementById('header-team').textContent = auth.team;
+
+async function submitContent() {
+  if (!auth) return;
+  const content = document.getElementById('content-input').value.trim();
+  const link = document.getElementById('link-input').value.trim();
+  if (!content) { showMsg('Preencha o conteúdo antes de enviar.', 'error'); return; }
+
+  if (!confirm('Confirmar envio da entrega final? Esta submissão conta para a avaliação.')) return;
+
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Enviando entrega final...';
+  try {
+    const res = await fetch(`${API_BASE}/api/${ACTIVITY}/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: auth.team, pwd: auth.pwd, content, link }),
+    });
+    const data = await res.json();
+    showMsg(data.ok ? '✓ Entrega final registrada com sucesso!' : (data.error || 'Erro ao enviar.'), data.ok ? 'success' : 'error');
+  } catch { showMsg('Falha na conexão. Tente novamente.', 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Enviar entrega final'; }
+}
+
+async function requestFeedback() {
+  if (!auth) return;
+  const content = document.getElementById('content-input').value.trim();
+  if (!content) { showMsg('Preencha o conteúdo antes de pedir análise.', 'error'); return; }
+
+  const btn = document.getElementById('btn-feedback');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Analisando...';
+  try {
+    const res = await fetch(`${API_BASE}/api/${ACTIVITY}/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: auth.team, pwd: auth.pwd, content }),
+    });
+    const data = await res.json();
+    if (data.ok && data.text) {
+      document.getElementById('lu-card').style.display = 'block';
+      document.getElementById('lu-feedback').innerHTML = markdownToHtml(data.text);
+    } else { showMsg(data.error || 'Erro.', 'error'); }
+  } catch { showMsg('Falha na conexão.', 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Análise da Lu'; }
+}
+
+function copyFeedback() {
+  navigator.clipboard.writeText(document.getElementById('lu-feedback').innerText)
+    .then(() => alert('Análise copiada!'));
+}
+
+function showMsg(msg, type) {
+  const el = document.getElementById('submit-msg');
+  el.className = `alert alert-${type === 'error' ? 'error' : 'success'}`;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+function markdownToHtml(md) {
+  return md
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`)
+    .replace(/\n\n/g,'</p><p>');
+}
+</script>
+</body>
+</html>

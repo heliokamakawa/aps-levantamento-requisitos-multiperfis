@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Atividade 06 — Validação Cruzada | BiblioFIP</title>
+  <link rel="stylesheet" href="../shared/style.css">
+  <style>
+    .layout { display: grid; grid-template-columns: 1fr 340px; gap: 16px; margin-top: 16px; }
+    @media (max-width: 800px) { .layout { grid-template-columns: 1fr; } }
+    .report-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; font-size: .82rem; max-height: 480px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+
+<header class="app-header">
+  <div>
+    <h1>Atividade 06 — Validação Cruzada</h1>
+    <div class="subtitle">Prototipação e validação entre colegas</div>
+  </div>
+  <div class="header-right">
+    <span id="header-team"></span>
+    <a href="../index.html" class="btn btn-secondary btn-sm">← Início</a>
+  </div>
+</header>
+
+<div class="app-main wide">
+  <div class="alert alert-info">
+    <strong>O que entregar:</strong> Para cada história: o protótipo feito pelo <em>colega</em> (não pelo autor),
+    a validação com 3–4 cenários Dado/Quando/Então, e o registro do cruzamento
+    (o que estava claro · o que gerou ruído · o que foi corrigido).
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="card">
+        <div class="card-title">Submeter validação cruzada</div>
+
+        <div class="form-group">
+          <label for="content-input">Conteúdo (Markdown ou texto)</label>
+          <textarea id="content-input" rows="16"
+            placeholder="## HU 1 — Validação Cruzada&#10;&#10;### Protótipo (feito pelo colega)&#10;[descrição ou link do protótipo]&#10;&#10;### Validação&#10;Cenário 1:&#10;Dado [...]&#10;Quando [...]&#10;Então [...]&#10;&#10;### Registro de cruzamento&#10;- O que estava claro: ...&#10;- O que gerou ruído: ...&#10;- O que foi corrigido: ..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="link-input">Link externo (Figma, Excalidraw, etc.) — opcional</label>
+          <input type="url" id="link-input" placeholder="https://...">
+        </div>
+
+        <div class="mt-4 flex gap-2">
+          <button class="btn btn-primary" id="btn-submit" onclick="submitContent()">Enviar submissão</button>
+          <button class="btn btn-secondary" id="btn-feedback" onclick="requestFeedback()">Análise da Lu</button>
+        </div>
+
+        <div id="submit-msg" class="mt-2 hidden"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card" id="lu-card" style="display:none">
+        <div class="card-title">Análise da Lu</div>
+        <div class="report-box md" id="lu-feedback"></div>
+        <button class="btn btn-secondary btn-sm mt-2" onclick="copyFeedback()">Copiar análise</button>
+      </div>
+
+      <div class="card mt-2">
+        <div class="card-title">Estrutura esperada por HU</div>
+        <ol style="font-size:.82rem; padding-left: 18px; line-height: 2;">
+          <li>História revisada (Como / Quero / Para)</li>
+          <li>Protótipo cruzado (feito pelo colega)</li>
+          <li>Validação com 3–4 cenários Dado/Quando/Então</li>
+          <li>Registro de cruzamento (claro · ruído · corrigido)</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API_BASE = 'https://seu-worker.workers.dev'; // ← altere após o deploy
+const ACTIVITY = 'ativ06';
+
+function getAuth() {
+  const team = sessionStorage.getItem('team');
+  const pwd  = sessionStorage.getItem('pwd');
+  if (!team || !pwd) { window.location.href = '../index.html'; return null; }
+  return { team, pwd };
+}
+
+const auth = getAuth();
+if (auth) document.getElementById('header-team').textContent = auth.team;
+
+async function submitContent() {
+  if (!auth) return;
+  const content = document.getElementById('content-input').value.trim();
+  const link = document.getElementById('link-input').value.trim();
+  if (!content) { showMsg('Preencha o conteúdo antes de enviar.', 'error'); return; }
+
+  const btn = document.getElementById('btn-submit');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Enviando...';
+  try {
+    const res = await fetch(`${API_BASE}/api/${ACTIVITY}/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: auth.team, pwd: auth.pwd, content, link }),
+    });
+    const data = await res.json();
+    showMsg(data.ok ? 'Submissão registrada com sucesso!' : (data.error || 'Erro ao enviar.'), data.ok ? 'success' : 'error');
+  } catch { showMsg('Falha na conexão.', 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Enviar submissão'; }
+}
+
+async function requestFeedback() {
+  if (!auth) return;
+  const content = document.getElementById('content-input').value.trim();
+  if (!content) { showMsg('Preencha o conteúdo para receber análise.', 'error'); return; }
+
+  const btn = document.getElementById('btn-feedback');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Analisando...';
+  try {
+    const res = await fetch(`${API_BASE}/api/${ACTIVITY}/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ team: auth.team, pwd: auth.pwd, content }),
+    });
+    const data = await res.json();
+    if (data.ok && data.text) {
+      document.getElementById('lu-card').style.display = 'block';
+      document.getElementById('lu-feedback').innerHTML = markdownToHtml(data.text);
+    } else { showMsg(data.error || 'Erro.', 'error'); }
+  } catch { showMsg('Falha na conexão.', 'error'); }
+  finally { btn.disabled = false; btn.textContent = 'Análise da Lu'; }
+}
+
+function copyFeedback() {
+  navigator.clipboard.writeText(document.getElementById('lu-feedback').innerText)
+    .then(() => alert('Análise copiada!'));
+}
+
+function showMsg(msg, type) {
+  const el = document.getElementById('submit-msg');
+  el.className = `alert alert-${type === 'error' ? 'error' : 'success'}`;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+function markdownToHtml(md) {
+  return md
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/^### (.+)$/gm,'<h3>$1</h3>')
+    .replace(/^## (.+)$/gm,'<h2>$1</h2>')
+    .replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')
+    .replace(/^- (.+)$/gm,'<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m}</ul>`)
+    .replace(/\n\n/g,'</p><p>');
+}
+</script>
+</body>
+</html>

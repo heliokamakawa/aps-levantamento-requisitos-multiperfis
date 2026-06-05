@@ -1,0 +1,20 @@
+name              = "bibliofip-simulation"
+main              = "worker.js"
+compatibility_date = "2024-09-23"
+
+# ─── KV Namespace ────────────────────────────────────────────────────────────
+# Crie o namespace e substitua os IDs abaixo:
+#   wrangler kv namespace create SESSOES
+#   wrangler kv namespace create SESSOES --preview
+[[kv_namespaces]]
+binding    = "SESSOES"
+id         = "SEU_KV_NAMESPACE_ID_AQUI"
+preview_id = "SEU_KV_PREVIEW_ID_AQUI"
+
+# ─── Secrets (variáveis sensíveis) ───────────────────────────────────────────
+# Configure via CLI — nunca adicionar no arquivo:
+#   wrangler secret put ANTHROPIC_KEY   ← chave da API Claude (obrigatória)
+#   wrangler secret put EJ_SVC          ← EmailJS Service ID (opcional)
+#   wrangler secret put EJ_TPL          ← EmailJS Template ID (opcional)
+#   wrangler secret put EJ_PUB          ← EmailJS Public Key (opcional)
+#   wrangler secret put EJ_DEST         ← e-mail de destino (opcional)
