@@ -18,7 +18,7 @@ biblioteca/
 └── privado/             ← material sensível do professor (gitignored)
 ```
 
-> `privado/` e qualquer pasta `private/` não entram no git — ver `.gitignore`.
+> **Pastas privadas não fazem parte deste repositório** por razões de segurança e privacidade: prompts das personas e da Lu (gabarito), dados das equipes e alunos, senhas e configurações de deploy. Qualquer pasta `privado/` ou `private/` é bloqueada pelo `.gitignore`.
 
 ---
 
